@@ -1,0 +1,235 @@
+(* Content-type: application/vnd.wolfram.mathematica *)
+
+(*** Wolfram Notebook File ***)
+(* http://www.wolfram.com/nb *)
+
+(* CreatedBy='Mathematica 12.3' *)
+
+(*CacheID: 234*)
+(* Internal cache information:
+NotebookFileLineBreakTest
+NotebookFileLineBreakTest
+NotebookDataPosition[       158,          7]
+NotebookDataLength[      7507,        227]
+NotebookOptionsPosition[      7022,        210]
+NotebookOutlinePosition[      7423,        226]
+CellTagsIndexPosition[      7380,        223]
+WindowFrame->Normal*)
+
+(* Beginning of Notebook Content *)
+Notebook[{
+
+Cell[CellGroupData[{
+Cell[BoxData[{
+ RowBox[{
+  RowBox[{"Rtilde", "=", 
+   RowBox[{"DiagonalMatrix", "[", 
+    RowBox[{"{", 
+     RowBox[{
+      RowBox[{"1", "+", 
+       RowBox[{"a", 
+        RowBox[{
+         RowBox[{"(", 
+          RowBox[{"\[Pi]", "-", "2"}], ")"}], "/", "8"}]}]}], ",", 
+      RowBox[{"1", "+", 
+       RowBox[{"a", 
+        RowBox[{
+         RowBox[{"(", 
+          RowBox[{"\[Pi]", "-", "2"}], ")"}], "/", "8"}]}]}], ",", "a"}], 
+     "}"}], "]"}]}], ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"Ttilde", "=", 
+   RowBox[{"DiagonalMatrix", "[", 
+    RowBox[{"{", 
+     RowBox[{
+      RowBox[{"1", "-", 
+       RowBox[{"a", "/", "4"}]}], ",", 
+      RowBox[{"1", "-", 
+       RowBox[{"a", "/", "4"}]}], ",", "a"}], "}"}], "]"}]}], 
+  ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"rphiztoxyzprime", "=", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"1", ",", "0", ",", "0"}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"0", ",", 
+       RowBox[{"Sin", "[", "\[Theta]", "]"}], ",", 
+       RowBox[{"-", 
+        RowBox[{"Cos", "[", "\[Theta]", "]"}]}]}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"0", ",", 
+       RowBox[{"Cos", "[", "\[Theta]", "]"}], ",", 
+       RowBox[{"Sin", "[", "\[Theta]", "]"}]}], "}"}]}], "}"}]}], 
+  ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"xyzprimetorphiz", "=", 
+   RowBox[{
+    RowBox[{"Inverse", "[", "rphiztoxyzprime", "]"}], "//", "Simplify"}]}], 
+  ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"Vinrphiz", "=", 
+   RowBox[{"Transpose", "[", 
+    RowBox[{"{", 
+     RowBox[{"{", 
+      RowBox[{"0", ",", 
+       RowBox[{"R", " ", "\[Omega]"}], " ", ",", "0"}], "}"}], "}"}], "]"}]}],
+   ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"Vinxyzprime", "=", 
+   RowBox[{"rphiztoxyzprime", ".", "Vinrphiz"}]}], 
+  ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"gradTinrphiz", "=", 
+   RowBox[{"Transpose", "[", 
+    RowBox[{"{", 
+     RowBox[{"{", 
+      RowBox[{"0", ",", "0", ",", "gradT"}], "}"}], "}"}], "]"}]}], 
+  ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"gradTinxyzprime", "=", 
+   RowBox[{"rphiztoxyzprime", ".", "gradTinrphiz"}]}], 
+  ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"dFinxyzprime", "=", 
+   RowBox[{
+    RowBox[{
+     RowBox[{"-", "dL"}], " ", "n", " ", "\[Pi]", " ", "r", 
+     SqrtBox[
+      RowBox[{"2", " ", "\[Pi]", " ", "m", " ", "kB", " ", "T"}]], 
+     RowBox[{"(", 
+      RowBox[{
+       RowBox[{"Rtilde", ".", "Vinxyzprime"}], "+", 
+       RowBox[{
+        FractionBox[
+         RowBox[{"3", " ", "\[Nu]"}], 
+         RowBox[{"4", " ", "T"}]], 
+        RowBox[{"Ttilde", ".", "gradTinxyzprime"}]}]}], ")"}]}], "//", 
+    "FullSimplify"}]}], ";"}], "\[IndentingNewLine]", 
+ RowBox[{"dFinrphiz", "=", 
+  RowBox[{"FullSimplify", "[", 
+   RowBox[{
+    RowBox[{"xyzprimetorphiz", ".", "dFinxyzprime"}], ",", 
+    RowBox[{"Assumptions", "\[Rule]", 
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{"kB", ">", "0"}], ",", 
+       RowBox[{"m", ">", "0"}], ",", 
+       RowBox[{"T", ">", "0"}], ",", 
+       RowBox[{"n", ">", "0"}], ",", 
+       RowBox[{"r", ">", "0"}], ",", 
+       RowBox[{"R", ">", "0"}], ",", 
+       RowBox[{"a", ">", "0"}], ",", 
+       RowBox[{"dL", ">", "0"}], ",", 
+       RowBox[{"\[Theta]", ">", "0"}]}], "}"}]}]}], "]"}]}]}], "Input",
+ CellChangeTimes->{{3.965318928721493*^9, 3.9653191834906693`*^9}, {
+  3.965319213789155*^9, 3.9653196440503063`*^9}, {3.965319814905715*^9, 
+  3.9653198661829557`*^9}, {3.9653199543707323`*^9, 3.965319968918017*^9}},
+ CellLabel->
+  "In[155]:=",ExpressionUUID->"9dda500c-c2e8-48e7-a589-13d35d850ddb"],
+
+Cell[BoxData[
+ RowBox[{"{", 
+  RowBox[{
+   RowBox[{"{", "0", "}"}], ",", 
+   RowBox[{"{", 
+    RowBox[{"-", 
+     FractionBox[
+      RowBox[{"dL", " ", "kB", " ", "m", " ", "n", " ", 
+       SuperscriptBox["\[Pi]", 
+        RowBox[{"3", "/", "2"}]], " ", "r", " ", 
+       RowBox[{"(", 
+        RowBox[{
+         RowBox[{"16", " ", "a", " ", "R", " ", "T", " ", "\[Omega]", " ", 
+          SuperscriptBox[
+           RowBox[{"Cos", "[", "\[Theta]", "]"}], "2"]}], "+", 
+         RowBox[{"3", " ", 
+          RowBox[{"(", 
+           RowBox[{
+            RowBox[{"-", "4"}], "+", 
+            RowBox[{"5", " ", "a"}]}], ")"}], " ", "gradT", " ", "\[Nu]", " ", 
+          RowBox[{"Cos", "[", "\[Theta]", "]"}], " ", 
+          RowBox[{"Sin", "[", "\[Theta]", "]"}]}], "+", 
+         RowBox[{"2", " ", 
+          RowBox[{"(", 
+           RowBox[{"8", "+", 
+            RowBox[{"a", " ", 
+             RowBox[{"(", 
+              RowBox[{
+               RowBox[{"-", "2"}], "+", "\[Pi]"}], ")"}]}]}], ")"}], " ", "R",
+           " ", "T", " ", "\[Omega]", " ", 
+          SuperscriptBox[
+           RowBox[{"Sin", "[", "\[Theta]", "]"}], "2"]}]}], ")"}]}], 
+      RowBox[{"8", " ", 
+       SqrtBox["2"], " ", 
+       SqrtBox[
+        RowBox[{"kB", " ", "m", " ", "T"}]]}]]}], "}"}], ",", 
+   RowBox[{"{", 
+    FractionBox[
+     RowBox[{"dL", " ", "kB", " ", "m", " ", "n", " ", 
+      SuperscriptBox["\[Pi]", 
+       RowBox[{"3", "/", "2"}]], " ", "r", " ", 
+      RowBox[{"(", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"-", "3"}], " ", 
+         RowBox[{"(", 
+          RowBox[{"4", "+", 
+           RowBox[{"3", " ", "a"}]}], ")"}], " ", "gradT", " ", "\[Nu]"}], 
+        "+", 
+        RowBox[{"3", " ", 
+         RowBox[{"(", 
+          RowBox[{
+           RowBox[{"-", "4"}], "+", 
+           RowBox[{"5", " ", "a"}]}], ")"}], " ", "gradT", " ", "\[Nu]", " ", 
+         
+         RowBox[{"Cos", "[", 
+          RowBox[{"2", " ", "\[Theta]"}], "]"}]}], "+", 
+        RowBox[{"2", " ", 
+         RowBox[{"(", 
+          RowBox[{"8", "+", 
+           RowBox[{"a", " ", 
+            RowBox[{"(", 
+             RowBox[{
+              RowBox[{"-", "10"}], "+", "\[Pi]"}], ")"}]}]}], ")"}], " ", "R",
+          " ", "T", " ", "\[Omega]", " ", 
+         RowBox[{"Sin", "[", 
+          RowBox[{"2", " ", "\[Theta]"}], "]"}]}]}], ")"}]}], 
+     RowBox[{"16", " ", 
+      SqrtBox["2"], " ", 
+      SqrtBox[
+       RowBox[{"kB", " ", "m", " ", "T"}]]}]], "}"}]}], "}"}]], "Output",
+ CellChangeTimes->{{3.9653194704584312`*^9, 3.965319515705723*^9}, {
+  3.965319562264822*^9, 3.96531957018111*^9}, {3.9653196248333073`*^9, 
+  3.965319645827619*^9}, {3.965319824441427*^9, 3.9653198664741297`*^9}, {
+  3.96531996027001*^9, 3.965319969215081*^9}},
+ CellLabel->
+  "Out[164]=",ExpressionUUID->"1e01fcca-827a-478c-bcbb-a41295b46c0b"]
+}, Open  ]]
+},
+WindowSize->{1920, 1027},
+WindowMargins->{{1512, Automatic}, {0, Automatic}},
+FrontEndVersion->"12.3 for Mac OS X ARM (64-bit) (September 30, 2021)",
+StyleDefinitions->"Default.nb",
+ExpressionUUID->"b1d7629b-5c2d-4639-9240-a03628e9f20c"
+]
+(* End of Notebook Content *)
+
+(* Internal cache information *)
+(*CellTagsOutline
+CellTagsIndex->{}
+*)
+(*CellTagsIndex
+CellTagsIndex->{}
+*)
+(*NotebookFileOutline
+Notebook[{
+Cell[CellGroupData[{
+Cell[580, 22, 3599, 107, 237, "Input",ExpressionUUID->"9dda500c-c2e8-48e7-a589-13d35d850ddb"],
+Cell[4182, 131, 2824, 76, 107, "Output",ExpressionUUID->"1e01fcca-827a-478c-bcbb-a41295b46c0b"]
+}, Open  ]]
+}
+]
+*)
+
