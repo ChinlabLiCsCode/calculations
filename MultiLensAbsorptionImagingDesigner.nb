@@ -1,0 +1,942 @@
+(* Content-type: application/vnd.wolfram.mathematica *)
+
+(*** Wolfram Notebook File ***)
+(* http://www.wolfram.com/nb *)
+
+(* CreatedBy='Mathematica 12.3' *)
+
+(*CacheID: 234*)
+(* Internal cache information:
+NotebookFileLineBreakTest
+NotebookFileLineBreakTest
+NotebookDataPosition[       158,          7]
+NotebookDataLength[     42522,        934]
+NotebookOptionsPosition[     40839,        896]
+NotebookOutlinePosition[     41239,        912]
+CellTagsIndexPosition[     41196,        909]
+WindowFrame->Normal*)
+
+(* Beginning of Notebook Content *)
+Notebook[{
+
+Cell[CellGroupData[{
+Cell["Multi-Lens Absorption Imaging System Designer", "Title",ExpressionUUID->"9397e084-7d8d-44b7-9f6a-f3055aec0547"],
+
+Cell["\<\
+For a cold-atom absorption imaging setup: illumination light passes through \
+the atom cloud (casting a shadow), then is relayed by one to four lenses onto \
+a camera. This notebook lets you tune the lens relay geometry (including how \
+many lenses are in the chain) and the illumination beam size, and shows both \
+the geometric imaging of the atom shadow (red rays) and the propagation of \
+the illumination beam envelope (blue shaded band) together on one diagram.\
+\>", "Text",ExpressionUUID->"22b4b5f3-18bc-4b08-a133-73d6d849fc35"],
+
+Cell[CellGroupData[{
+
+Cell["Assumptions", "Section",ExpressionUUID->"83432f29-e86f-4431-9d8e-67ae7cda1663"],
+
+Cell["\<\
+- Thin, aberration-free lenses in the paraxial approximation, 1 to 4 lenses \
+in series.
+- The atom cloud is treated as an object of radius Rcloud; the shadow is \
+imaged geometrically by ray tracing marginal rays through the L1 aperture.
+- L1 (the lens closest to the atoms) is assumed to be the aperture stop, so \
+the object-side numerical aperture (and hence the diffraction-limited \
+resolution) is set by its clear aperture. The tool checks whether any \
+downstream lens vignettes (clips) the imaging cone and warns you if so.
+- The illumination beam is modeled as a Gaussian beam with waist w0 located \
+at the atom plane, propagated through the whole lens chain using the ABCD / \
+complex q-parameter formalism. In most real setups w0 is large enough that \
+the beam is essentially collimated over the whole system (Rayleigh range >> \
+system length), which the Illumination Rayleigh range readout lets you check.
+- The true image plane (for any number of lenses) is found by solving for \
+where the system's ABCD matrix has B=0, i.e. where all rays leaving a single \
+object point recombine regardless of angle -- this generalizes cleanly to any \
+lens count without needing per-pair thin-lens algebra.
+- All lengths are in mm.\
+\>", "Text",ExpressionUUID->"62a2e409-a30b-4280-bc64-273b30f85c54"]
+}, Open  ]],
+
+Cell[CellGroupData[{
+
+Cell["Interactive Design Tool", "Section",ExpressionUUID->"1f423ac9-89e6-4f7a-87f9-8bfc79fb0bd6"],
+
+Cell["\<\
+Use the \"number of lenses\" buttons to pick 1-4 lenses; controls for lenses \
+beyond that count are grayed out. Drag the sliders to set the illumination \
+waist, the atom cloud size, each focal length and diameter, and the spacings \
+between elements (atoms-L1, lens-to-lens gaps, and the last-lens-to-camera \
+distance, which is always the gap right before the camera no matter how many \
+lenses are active). The orange dashed line marks where the shadow is actually \
+imaged in focus; use \"Snap camera to focus\" to move the camera there \
+automatically for the current lens count, or leave it off-focus to see the \
+effect of defocus on the ray bundle.\
+\>", "Text",ExpressionUUID->"c3aef1e0-3c0e-47b6-8048-537287009da2"],
+
+Cell["\<\
+(* Ray-tracing helper: given an object height y0 and initial paraxial ray
+   angle th0, propagate the ray through a relay of n thin lenses using the
+   thin-lens ray-transfer rules, and return the {z,y} breakpoints at the
+   object plane, each lens, and the camera.
+   fList has n focal lengths; dSpacing has n+1 gaps: atoms->L1, L1->L2, ...,
+   L(n-1)->Ln, Ln->camera. *)
+traceRayPts[y0_, th0_, n_, fList_List, dSpacing_List] := Module[{y = y0, th = \
+th0, z = 0, pts, i},
+  pts = {{0, y0}};
+  Do[
+   y = y + th*dSpacing[[i]];
+   z = z + dSpacing[[i]];
+   AppendTo[pts, {z, y}];
+   th = th - y/fList[[i]];
+   , {i, 1, n}];
+  y = y + th*dSpacing[[n + 1]];
+  z = z + dSpacing[[n + 1]];
+  AppendTo[pts, {z, y}];
+  pts
+ ]\
+\>", "Input",
+ CellLabel->"In[4]:=",ExpressionUUID->"9a234090-23af-405e-9e47-2d3c322b2bf6"],
+
+Cell[CellGroupData[{
+
+Cell["\<\
+Manipulate[
+ Module[{lam, q0, zmin, zmax, fList, DList, dSpacing, matList, posList, \
+matAt, qAt, wAt, wPlot,
+   mFixed, lastLensPos, zImageAbs, Mtot, defocus, NA1, resolution, zR, zRVal,
+   zRUnit, rays, camYs, shadowSizeCam, illumSizeCam, vignette, lensGraphics,
+   opticsGraphics, camHalf = 6, lensColors},
+
+  lam = lambda*10^-6; (* nm -> mm *)
+
+  fList = Take[{f1, f2, f3, f4}, n];
+  DList = Take[{D1, D2, D3, D4}, n];
+  dSpacing = Join[{d0}, Take[{g1, g2, g3}, n - 1], {dCam}];
+  zmax = Total[dSpacing];
+  zmin = -0.25*d0;
+
+  (* --- precompute the accumulated ABCD matrix right after each lens \
+(matList[[i+1]] is
+        the matrix after lens i; matList[[1]] = identity, i.e. before any \
+lens), and each
+        lens's absolute position (posList[[i]]) -- used both for the \
+true-image-plane solve
+        and for the piecewise illumination-beam propagation below --- *)
+  matList = FoldList[{{1, 0}, {-1/fList[[#2]], 1}}.{{1, dSpacing[[#2]]}, {0, \
+1}}.#1 &,
+     {{1, 0}, {0, 1}}, Range[n]];
+  posList = Accumulate[dSpacing][[1 ;; n]];
+
+  mFixed = matList[[n + 1]];
+  lastLensPos = posList[[n]];
+  zImageAbs = Quiet@Check[lastLensPos - mFixed[[1, 2]]/mFixed[[2, 2]], \
+Indeterminate];
+  Mtot = Quiet@Check[1/mFixed[[2, 2]], Indeterminate];
+  defocus = If[NumberQ[zImageAbs], zmax - zImageAbs, Indeterminate];
+
+  (* --- NA / diffraction limit: L1 is taken as the aperture stop (standard \
+for this relay type) --- *)
+  NA1 = (DList[[1]]/2)/Sqrt[d0^2 + (DList[[1]]/2)^2];
+  resolution = 0.61*lam/NA1;
+
+  (* --- illumination Gaussian beam, waist w0 at the atom plane --- *)
+  zR = Pi*w0^2/lam;
+  zRVal = If[zR >= 1000, zR/1000., zR];
+  zRUnit = If[zR >= 1000, \" m\", \" mm\"];
+  q0 = I*zR;
+
+  (* flat piecewise lookup (at most 5 segments, since n<=4) using the \
+precomputed matrices --
+     avoids Return/For inside a Function body, which Plot's adaptive sampler \
+was not
+     evaluating reliably across all segments *)
+  matAt = Function[z, Which[
+     n >= 1 && z <= posList[[1]], {{1, z}, {0, 1}}.matList[[1]],
+     n >= 2 && z <= posList[[2]], {{1, z - posList[[1]]}, {0, 1}}.matList[[2]],
+     n >= 3 && z <= posList[[3]], {{1, z - posList[[2]]}, {0, 1}}.matList[[3]],
+     n >= 4 && z <= posList[[4]], {{1, z - posList[[3]]}, {0, 1}}.matList[[4]],
+     True, {{1, z - posList[[n]]}, {0, 1}}.matList[[n + 1]]
+     ]];
+  qAt = Function[z, With[{mm = matAt[z]}, (mm[[1, 1]]*q0 + mm[[1, \
+2]])/(mm[[2, 1]]*q0 + mm[[2, 2]])]];
+  wAt = Function[z, Sqrt[-lam/(Pi*Im[1/qAt[z]])]];
+
+  wPlot = Quiet@Plot[{wAt[z], -wAt[z]}, {z, zmin, zmax},
+     PlotStyle -> Directive[Dashed, Lighter[Blue]],
+     Filling -> {1 -> {2}}, FillingStyle -> Directive[Opacity[0.2], \
+Lighter[Blue, 0.6]],
+     PlotPoints -> 100];
+
+  (* marginal rays aimed at the L1 aperture edges, from the top/center/bottom \
+of the cloud *)
+  rays = Flatten[Table[
+     Module[{y0 = h, thTop, thBot},
+      thTop = (DList[[1]]/2 - y0)/d0;
+      thBot = (-DList[[1]]/2 - y0)/d0;
+      {Line[traceRayPts[y0, thTop, n, fList, dSpacing]],
+       Line[traceRayPts[y0, thBot, n, fList, dSpacing]]}
+      ],
+     {h, {-Rcloud, 0, Rcloud}}], 1];
+
+  camYs = (Last[#[[1]]][[2]]) & /@ rays;
+  shadowSizeCam = Max[camYs] - Min[camYs];
+  illumSizeCam = 2*wAt[zmax];
+
+  vignette = Or @@ Flatten[Table[
+     Module[{y0 = h, thTop, thBot, ptsTop, ptsBot},
+      thTop = (DList[[1]]/2 - y0)/d0;
+      thBot = (-DList[[1]]/2 - y0)/d0;
+      ptsTop = traceRayPts[y0, thTop, n, fList, dSpacing];
+      ptsBot = traceRayPts[y0, thBot, n, fList, dSpacing];
+      Table[Abs[ptsTop[[k + 1, 2]]] > DList[[k]]/2 || Abs[ptsBot[[k + 1, 2]]] \
+> DList[[k]]/2, {k, 1, n}]
+      ],
+     {h, {-Rcloud, 0, Rcloud}}]];
+
+  lensColors = {Blue, Darker[Green], Purple, Brown};
+  lensGraphics = Table[
+     Module[{zpos = Sum[dSpacing[[k]], {k, 1, i}], col = lensColors[[i]]},
+      {
+       {Thick, col, Arrowheads[{-0.03, 0.03}],
+        Arrow[{{zpos, 0}, {zpos, DList[[i]]/2}}], Arrow[{{zpos, 0}, {zpos, \
+-DList[[i]]/2}}]},
+       Text[Style[\"L\" <> ToString[i] <> \"  f=\" <> ToString[fList[[i]]] <> \
+\"mm\", 10, col],
+        {zpos, DList[[i]]/2 + 0.06*zmax}]
+       }
+      ],
+     {i, 1, n}];
+
+  opticsGraphics = Graphics[{
+     {Gray, Opacity[0.6], Disk[{0, 0}, {0.012*zmax, Rcloud}]},
+     Text[Style[\"atoms\", 10], {0, -Rcloud - 0.07*zmax}],
+     lensGraphics,
+     {Black, Thickness[0.008], Line[{{zmax, -camHalf}, {zmax, camHalf}}]},
+     Text[Style[\"camera\", 10], {zmax, -camHalf - 0.07*zmax}],
+     If[NumberQ[zImageAbs] && zImageAbs >= 0 && zImageAbs <= zmax,
+      {Orange, Dashed, Thick, Line[{{zImageAbs, -camHalf}, {zImageAbs, \
+camHalf}}],
+       Text[Style[\"image plane\", 9, Orange], {zImageAbs, camHalf + \
+0.06*zmax}]},
+      {}],
+     {Red, rays}
+     },
+    Axes -> True, AxesLabel -> {\"z (mm)\", \"y (mm)\"},
+    ImageSize -> 1000, AspectRatio -> 1/2.6];
+
+  Column[{
+    Show[wPlot, opticsGraphics, PlotRange -> All],
+    Grid[{
+      {\"Total magnification:\", If[NumberQ[Mtot], NumberForm[N[Mtot], 3], \
+\"n/a\"]},
+      {\"True image distance from last lens:\",
+       If[NumberQ[zImageAbs], ToString[NumberForm[N[zImageAbs - lastLensPos], \
+4]] <> \" mm\", \"n/a\"]},
+      {\"Defocus (camera dist. minus true image dist.):\",
+       If[NumberQ[defocus],
+        ToString[NumberForm[N[defocus], 3]] <> \" mm\" <>
+         If[Abs[defocus] < 0.5, \"   (in focus)\", \"   (DEFOCUSED)\"],
+        \"n/a\"]},
+      {\"Atom shadow size on camera (full extent, incl. any defocus blur):\",
+       ToString[Quiet@NumberForm[N[shadowSizeCam], 4]] <> \" mm\"},
+      {\"Illumination beam diameter on camera:\",
+       ToString[Quiet@NumberForm[N[illumSizeCam], 4]] <> \" mm\"},
+      {\"Object-side NA (set by L1 aperture):\", Quiet@NumberForm[N[NA1], \
+3]},
+      {\"Diffraction-limited resolution:\", \
+ToString[Quiet@NumberForm[N[resolution*1000], 3]] <> \" \[Mu]m\"},
+      {\"Illumination Rayleigh range:\", ToString[Quiet@NumberForm[N[zRVal], \
+4]] <> zRUnit},
+      {\"Illumination coverage of cloud:\",
+       If[w0 < 2*Rcloud, Style[\"Warning: beam may be too small for uniform \
+illumination\", Red],
+        Style[\"OK\", Darker[Green]]]},
+      {\"Vignetting at a downstream lens:\",
+       If[TrueQ[vignette], Style[\"Warning: shadow rays clipped by a lens \
+aperture\", Red],
+        Style[\"OK\", Darker[Green]]]}
+      }, Alignment -> Left, Spacings -> {1, 0.6}]
+    }]
+  ],
+
+ Delimiter,
+ Style[\"Number of Lenses\", Bold],
+ {{n, 2, \"number of lenses\"}, {1, 2, 3, 4}, ControlType -> SetterBar},
+
+ Delimiter,
+ Style[\"Atoms & Illumination\", Bold],
+ {{Rcloud, 0.5, \"atom cloud radius (mm)\"}, 0.05, 3, 0.05, Appearance -> \
+\"Labeled\"},
+ {{w0, 5, \"illumination waist w0 (mm)\"}, 0.5, 20, 0.25, Appearance -> \
+\"Labeled\"},
+ {{lambda, 780, \"wavelength (nm)\"},
+  {780 -> \"Rb-87 (780 nm)\", 852 -> \"Cs (852 nm)\", 671 -> \"Li-6 (671 \
+nm)\", 589 -> \"Na (589 nm)\", 421 -> \"Sr (421 nm)\"}},
+
+ Delimiter,
+ Style[\"Spacings\", Bold],
+ {{d0, 100, \"atoms \[Rule] L1  (mm)\"}, 20, 400, 1, Appearance -> \
+\"Labeled\"},
+ {{g1, 150, \"L1 \[Rule] L2  (mm)\"}, 10, 600, 1, Appearance -> \"Labeled\", \
+Enabled -> Dynamic[n >= 2]},
+ {{g2, 100, \"L2 \[Rule] L3  (mm)\"}, 10, 600, 1, Appearance -> \"Labeled\", \
+Enabled -> Dynamic[n >= 3]},
+ {{g3, 100, \"L3 \[Rule] L4  (mm)\"}, 10, 600, 1, Appearance -> \"Labeled\", \
+Enabled -> Dynamic[n >= 4]},
+ {{dCam, 75, \"last lens \[Rule] camera  (mm)\"}, 5, 600, 1, Appearance -> \
+\"Labeled\"},
+
+ Delimiter,
+ Style[\"Lens 1\", Bold],
+ {{f1, 75, \"L1 focal length (mm)\"}, 10, 300, 1, Appearance -> \"Labeled\"},
+ {{D1, 25, \"L1 diameter (mm)\"}, 6, 75, 1, Appearance -> \"Labeled\"},
+
+ Style[\"Lens 2\", Bold],
+ {{f2, 150, \"L2 focal length (mm)\"}, 10, 400, 1, Appearance -> \"Labeled\", \
+Enabled -> Dynamic[n >= 2]},
+ {{D2, 25, \"L2 diameter (mm)\"}, 6, 75, 1, Appearance -> \"Labeled\", \
+Enabled -> Dynamic[n >= 2]},
+
+ Style[\"Lens 3\", Bold],
+ {{f3, 100, \"L3 focal length (mm)\"}, 10, 400, 1, Appearance -> \"Labeled\", \
+Enabled -> Dynamic[n >= 3]},
+ {{D3, 25, \"L3 diameter (mm)\"}, 6, 75, 1, Appearance -> \"Labeled\", \
+Enabled -> Dynamic[n >= 3]},
+
+ Style[\"Lens 4\", Bold],
+ {{f4, 100, \"L4 focal length (mm)\"}, 10, 400, 1, Appearance -> \"Labeled\", \
+Enabled -> Dynamic[n >= 4]},
+ {{D4, 25, \"L4 diameter (mm)\"}, 6, 75, 1, Appearance -> \"Labeled\", \
+Enabled -> Dynamic[n >= 4]},
+
+ Button[\"Snap camera to focus\",
+  dCam = Quiet@Check[
+     Module[{m = {{1, 0}, {0, 1}}, k, fL = Take[{f1, f2, f3, f4}, n],
+       dS = Join[{d0}, Take[{g1, g2, g3}, n - 1]]},
+      Do[
+       m = {{1, 0}, {-1/fL[[k]], 1}}.{{1, dS[[k]]}, {0, 1}}.m;
+       , {k, 1, n}];
+      -m[[1, 2]]/m[[2, 2]]
+      ],
+     dCam]],
+
+ ControlPlacement -> Left,
+ SaveDefinitions -> True
+ ]\
+\>", "Input",
+ CellLabel->"In[6]:=",ExpressionUUID->"edb01bc5-e6d6-4189-87ca-1bf632732ba1"],
+
+Cell[BoxData[
+ TagBox[
+  StyleBox[
+   DynamicModuleBox[{$CellContext`d0$$ = 177, $CellContext`D1$$ = 
+    25, $CellContext`D2$$ = 25, $CellContext`D3$$ = 25, $CellContext`D4$$ = 
+    25, $CellContext`dCam$$ = Rational[2419, 6], $CellContext`f1$$ = 
+    123, $CellContext`f2$$ = 150, $CellContext`f3$$ = 100, $CellContext`f4$$ =
+     100, $CellContext`g1$$ = 150, $CellContext`g2$$ = 
+    100, $CellContext`g3$$ = 100, $CellContext`lambda$$ = 
+    780, $CellContext`n$$ = 1, $CellContext`Rcloud$$ = 
+    0.5, $CellContext`w0$$ = 20., Typeset`show$$ = True, 
+    Typeset`bookmarkList$$ = {}, Typeset`bookmarkMode$$ = "Menu", 
+    Typeset`animator$$, Typeset`animvar$$ = 1, Typeset`name$$ = 
+    "\"untitled\"", Typeset`specs$$ = {{
+      Hold[
+       Style["Number of Lenses", Bold]], Manipulate`Dump`ThisIsNotAControl}, {{
+       Hold[$CellContext`n$$], 2, "number of lenses"}, {1, 2, 3, 4}}, {
+      Hold[
+       Style["Atoms & Illumination", Bold]], 
+      Manipulate`Dump`ThisIsNotAControl}, {{
+       Hold[$CellContext`Rcloud$$], 0.5, "atom cloud radius (mm)"}, 0.05, 3, 
+      0.05}, {{
+       Hold[$CellContext`w0$$], 5, "illumination waist w0 (mm)"}, 0.5, 20, 
+      0.25}, {{
+       Hold[$CellContext`lambda$$], 780, "wavelength (nm)"}, {
+      780 -> "Rb-87 (780 nm)", 852 -> "Cs (852 nm)", 671 -> "Li-6 (671 nm)", 
+       589 -> "Na (589 nm)", 421 -> "Sr (421 nm)"}}, {
+      Hold[
+       Style["Spacings", Bold]], Manipulate`Dump`ThisIsNotAControl}, {{
+       Hold[$CellContext`d0$$], 100, "atoms \[Rule] L1  (mm)"}, 20, 400, 1}, {{
+       Hold[$CellContext`g1$$], 150, "L1 \[Rule] L2  (mm)"}, 10, 600, 1}, {{
+       Hold[$CellContext`g2$$], 100, "L2 \[Rule] L3  (mm)"}, 10, 600, 1}, {{
+       Hold[$CellContext`g3$$], 100, "L3 \[Rule] L4  (mm)"}, 10, 600, 1}, {{
+       Hold[$CellContext`dCam$$], 75, "last lens \[Rule] camera  (mm)"}, 5, 
+      600, 1}, {
+      Hold[
+       Style["Lens 1", Bold]], Manipulate`Dump`ThisIsNotAControl}, {{
+       Hold[$CellContext`f1$$], 75, "L1 focal length (mm)"}, 10, 300, 1}, {{
+       Hold[$CellContext`D1$$], 25, "L1 diameter (mm)"}, 6, 75, 1}, {
+      Hold[
+       Style["Lens 2", Bold]], Manipulate`Dump`ThisIsNotAControl}, {{
+       Hold[$CellContext`f2$$], 150, "L2 focal length (mm)"}, 10, 400, 1}, {{
+       Hold[$CellContext`D2$$], 25, "L2 diameter (mm)"}, 6, 75, 1}, {
+      Hold[
+       Style["Lens 3", Bold]], Manipulate`Dump`ThisIsNotAControl}, {{
+       Hold[$CellContext`f3$$], 100, "L3 focal length (mm)"}, 10, 400, 1}, {{
+       Hold[$CellContext`D3$$], 25, "L3 diameter (mm)"}, 6, 75, 1}, {
+      Hold[
+       Style["Lens 4", Bold]], Manipulate`Dump`ThisIsNotAControl}, {{
+       Hold[$CellContext`f4$$], 100, "L4 focal length (mm)"}, 10, 400, 1}, {{
+       Hold[$CellContext`D4$$], 25, "L4 diameter (mm)"}, 6, 75, 1}, {
+      Hold[
+       Button["Snap camera to focus", $CellContext`dCam$$ = Quiet[
+          Check[
+           
+           Module[{$CellContext`m$ = {{1, 0}, {0, 
+              1}}, $CellContext`k$, $CellContext`fL$ = 
+             Take[{$CellContext`f1$$, $CellContext`f2$$, $CellContext`f3$$, \
+$CellContext`f4$$}, $CellContext`n$$], $CellContext`dS$ = 
+             Join[{$CellContext`d0$$}, 
+               
+               Take[{$CellContext`g1$$, $CellContext`g2$$, \
+$CellContext`g3$$}, $CellContext`n$$ - 1]]}, 
+            Do[$CellContext`m$ = 
+               Dot[{{1, 
+                  0}, {(-1)/Part[$CellContext`fL$, $CellContext`k$], 1}}, {{1, 
+                   Part[$CellContext`dS$, $CellContext`k$]}, {0, 
+                  1}}, $CellContext`m$]; 
+              Null, {$CellContext`k$, 1, $CellContext`n$$}]; (-
+              Part[$CellContext`m$, 1, 2])/
+             Part[$CellContext`m$, 2, 2]], $CellContext`dCam$$]]]], 
+      Manipulate`Dump`ThisIsNotAControl}}, Typeset`size$$ = {
+    665., {294.634033203125, 300.365966796875}}, Typeset`update$$ = 0, 
+    Typeset`initDone$$, Typeset`skipInitDone$$ = False}, 
+    DynamicBox[Manipulate`ManipulateBoxes[
+     1, StandardForm, 
+      "Variables" :> {$CellContext`d0$$ = 100, $CellContext`D1$$ = 
+        25, $CellContext`D2$$ = 25, $CellContext`D3$$ = 25, $CellContext`D4$$ = 
+        25, $CellContext`dCam$$ = 75, $CellContext`f1$$ = 
+        75, $CellContext`f2$$ = 150, $CellContext`f3$$ = 
+        100, $CellContext`f4$$ = 100, $CellContext`g1$$ = 
+        150, $CellContext`g2$$ = 100, $CellContext`g3$$ = 
+        100, $CellContext`lambda$$ = 780, $CellContext`n$$ = 
+        2, $CellContext`Rcloud$$ = 0.5, $CellContext`w0$$ = 5}, 
+      "ControllerVariables" :> {}, 
+      "OtherVariables" :> {
+       Typeset`show$$, Typeset`bookmarkList$$, Typeset`bookmarkMode$$, 
+        Typeset`animator$$, Typeset`animvar$$, Typeset`name$$, 
+        Typeset`specs$$, Typeset`size$$, Typeset`update$$, Typeset`initDone$$,
+         Typeset`skipInitDone$$}, "Body" :> 
+      Module[{$CellContext`lam$, $CellContext`q0$, $CellContext`zmin$, \
+$CellContext`zmax$, $CellContext`fList$, $CellContext`DList$, \
+$CellContext`dSpacing$, $CellContext`matList$, $CellContext`posList$, \
+$CellContext`matAt$, $CellContext`qAt$, $CellContext`wAt$, \
+$CellContext`wPlot$, $CellContext`mFixed$, $CellContext`lastLensPos$, \
+$CellContext`zImageAbs$, $CellContext`Mtot$, $CellContext`defocus$, \
+$CellContext`NA1$, $CellContext`resolution$, $CellContext`zR$, \
+$CellContext`zRVal$, $CellContext`zRUnit$, $CellContext`rays$, \
+$CellContext`camYs$, $CellContext`shadowSizeCam$, $CellContext`illumSizeCam$, \
+$CellContext`vignette$, $CellContext`lensGraphics$, \
+$CellContext`opticsGraphics$, $CellContext`camHalf$ = 
+         6, $CellContext`lensColors$}, $CellContext`lam$ = \
+$CellContext`lambda$$ 10^(-6); $CellContext`fList$ = 
+         Take[{$CellContext`f1$$, $CellContext`f2$$, $CellContext`f3$$, \
+$CellContext`f4$$}, $CellContext`n$$]; $CellContext`DList$ = 
+         Take[{$CellContext`D1$$, $CellContext`D2$$, $CellContext`D3$$, \
+$CellContext`D4$$}, $CellContext`n$$]; $CellContext`dSpacing$ = 
+         Join[{$CellContext`d0$$}, 
+           
+           Take[{$CellContext`g1$$, $CellContext`g2$$, $CellContext`g3$$}, \
+$CellContext`n$$ - 1], {$CellContext`dCam$$}]; $CellContext`zmax$ = 
+         Total[$CellContext`dSpacing$]; $CellContext`zmin$ = (-0.25) \
+$CellContext`d0$$; $CellContext`matList$ = 
+         FoldList[
+          Dot[{{1, 0}, {(-1)/Part[$CellContext`fList$, #2], 1}}, {{1, 
+              Part[$CellContext`dSpacing$, #2]}, {0, 1}}, #]& , {{1, 0}, {0, 
+           1}}, 
+           Range[$CellContext`n$$]]; $CellContext`posList$ = Part[
+           Accumulate[$CellContext`dSpacing$], 
+           Span[1, $CellContext`n$$]]; $CellContext`mFixed$ = 
+         Part[$CellContext`matList$, $CellContext`n$$ + 
+           1]; $CellContext`lastLensPos$ = 
+         Part[$CellContext`posList$, $CellContext`n$$]; \
+$CellContext`zImageAbs$ = Quiet[
+           
+           Check[$CellContext`lastLensPos$ - Part[$CellContext`mFixed$, 1, 2]/
+            Part[$CellContext`mFixed$, 2, 2], 
+            Indeterminate]]; $CellContext`Mtot$ = Quiet[
+           Check[
+           1/Part[$CellContext`mFixed$, 2, 2], 
+            Indeterminate]]; $CellContext`defocus$ = If[
+           
+           NumberQ[$CellContext`zImageAbs$], $CellContext`zmax$ - \
+$CellContext`zImageAbs$, Indeterminate]; $CellContext`NA1$ = (
+           Part[$CellContext`DList$, 1]/2)/
+          Sqrt[$CellContext`d0$$^2 + (Part[$CellContext`DList$, 1]/
+             2)^2]; $CellContext`resolution$ = 
+         0.61 ($CellContext`lam$/$CellContext`NA1$); $CellContext`zR$ = 
+         Pi ($CellContext`w0$$^2/$CellContext`lam$); $CellContext`zRVal$ = 
+         If[$CellContext`zR$ >= 1000, $CellContext`zR$/
+           1000., $CellContext`zR$]; $CellContext`zRUnit$ = 
+         If[$CellContext`zR$ >= 1000, " m", " mm"]; $CellContext`q0$ = 
+         I $CellContext`zR$; $CellContext`matAt$ = Function[$CellContext`z$, 
+           Which[
+            
+            And[$CellContext`n$$ >= 1, $CellContext`z$ <= 
+             Part[$CellContext`posList$, 1]], 
+            Dot[{{1, $CellContext`z$}, {0, 1}}, 
+             Part[$CellContext`matList$, 1]], 
+            
+            And[$CellContext`n$$ >= 2, $CellContext`z$ <= 
+             Part[$CellContext`posList$, 2]], 
+            
+            Dot[{{1, $CellContext`z$ - Part[$CellContext`posList$, 1]}, {0, 
+              1}}, 
+             Part[$CellContext`matList$, 2]], 
+            And[$CellContext`n$$ >= 3, $CellContext`z$ <= 
+             Part[$CellContext`posList$, 3]], 
+            
+            Dot[{{1, $CellContext`z$ - Part[$CellContext`posList$, 2]}, {0, 
+              1}}, 
+             Part[$CellContext`matList$, 3]], 
+            
+            And[$CellContext`n$$ >= 4, $CellContext`z$ <= 
+             Part[$CellContext`posList$, 4]], 
+            
+            Dot[{{1, $CellContext`z$ - Part[$CellContext`posList$, 3]}, {0, 
+              1}}, 
+             Part[$CellContext`matList$, 4]], True, 
+            
+            Dot[{{1, $CellContext`z$ - 
+               Part[$CellContext`posList$, $CellContext`n$$]}, {0, 1}}, 
+             
+             Part[$CellContext`matList$, $CellContext`n$$ + 
+              1]]]]; $CellContext`qAt$ = Function[$CellContext`z$, 
+           
+           With[{$CellContext`mm$ = $CellContext`matAt$[$CellContext`z$]}, (
+             Part[$CellContext`mm$, 1, 1] $CellContext`q0$ + 
+             Part[$CellContext`mm$, 1, 2])/(
+            Part[$CellContext`mm$, 2, 1] $CellContext`q0$ + 
+            Part[$CellContext`mm$, 2, 2])]]; $CellContext`wAt$ = 
+         Function[$CellContext`z$, 
+           
+           Sqrt[(-$CellContext`lam$)/(Pi 
+            Im[1/$CellContext`qAt$[$CellContext`z$]])]]; $CellContext`wPlot$ = 
+         Quiet[
+           Plot[{
+             $CellContext`wAt$[$CellContext`z], \
+-$CellContext`wAt$[$CellContext`z]}, {$CellContext`z, $CellContext`zmin$, \
+$CellContext`zmax$}, PlotStyle -> Directive[Dashed, 
+              Lighter[Blue]], Filling -> {1 -> {2}}, FillingStyle -> Directive[
+              Opacity[0.2], 
+              Lighter[Blue, 0.6]], PlotPoints -> 100]]; $CellContext`rays$ = 
+         Flatten[
+           Table[
+            
+            Module[{$CellContext`y0$ = $CellContext`h, $CellContext`thTop$, \
+$CellContext`thBot$}, $CellContext`thTop$ = (
+                Part[$CellContext`DList$, 1]/
+                 2 - $CellContext`y0$)/$CellContext`d0$$; $CellContext`thBot$ = \
+((-Part[$CellContext`DList$, 1])/2 - $CellContext`y0$)/$CellContext`d0$$; {
+               Line[
+                $CellContext`traceRayPts[$CellContext`y0$, \
+$CellContext`thTop$, $CellContext`n$$, $CellContext`fList$, \
+$CellContext`dSpacing$]], 
+               Line[
+                $CellContext`traceRayPts[$CellContext`y0$, \
+$CellContext`thBot$, $CellContext`n$$, $CellContext`fList$, \
+$CellContext`dSpacing$]]}], {$CellContext`h, {-$CellContext`Rcloud$$, 
+              0, $CellContext`Rcloud$$}}], 1]; $CellContext`camYs$ = 
+         Map[Part[
+            Last[
+             Part[#, 1]], 
+            2]& , $CellContext`rays$]; $CellContext`shadowSizeCam$ = 
+         Max[$CellContext`camYs$] - 
+          Min[$CellContext`camYs$]; $CellContext`illumSizeCam$ = 
+         2 $CellContext`wAt$[$CellContext`zmax$]; $CellContext`vignette$ = 
+         Apply[Or, 
+           Flatten[
+            Table[
+             
+             Module[{$CellContext`y0$ = $CellContext`h, $CellContext`thTop$, \
+$CellContext`thBot$, $CellContext`ptsTop$, $CellContext`ptsBot$}, \
+$CellContext`thTop$ = (
+                 Part[$CellContext`DList$, 1]/
+                  2 - $CellContext`y0$)/$CellContext`d0$$; \
+$CellContext`thBot$ = ((-Part[$CellContext`DList$, 1])/
+                  2 - $CellContext`y0$)/$CellContext`d0$$; \
+$CellContext`ptsTop$ = $CellContext`traceRayPts[$CellContext`y0$, \
+$CellContext`thTop$, $CellContext`n$$, $CellContext`fList$, \
+$CellContext`dSpacing$]; $CellContext`ptsBot$ = \
+$CellContext`traceRayPts[$CellContext`y0$, $CellContext`thBot$, \
+$CellContext`n$$, $CellContext`fList$, $CellContext`dSpacing$]; Table[
+                Or[Abs[
+                   Part[$CellContext`ptsTop$, $CellContext`k + 1, 2]] > 
+                 Part[$CellContext`DList$, $CellContext`k]/2, Abs[
+                   Part[$CellContext`ptsBot$, $CellContext`k + 1, 2]] > 
+                 Part[$CellContext`DList$, $CellContext`k]/
+                  2], {$CellContext`k, 
+                 1, $CellContext`n$$}]], {$CellContext`h, \
+{-$CellContext`Rcloud$$, 
+               0, $CellContext`Rcloud$$}}]]]; $CellContext`lensColors$ = {
+          Blue, 
+           Darker[Green], Purple, Brown}; $CellContext`lensGraphics$ = Table[
+           Module[{$CellContext`zpos$ = Sum[
+               
+               Part[$CellContext`dSpacing$, $CellContext`k], {$CellContext`k, 
+                1, $CellContext`i}], $CellContext`col$ = 
+             Part[$CellContext`lensColors$, $CellContext`i]}, {{
+             Thick, $CellContext`col$, 
+              Arrowheads[{-0.03, 0.03}], 
+              
+              Arrow[{{$CellContext`zpos$, 0}, {$CellContext`zpos$, 
+                 Part[$CellContext`DList$, $CellContext`i]/2}}], 
+              
+              Arrow[{{$CellContext`zpos$, 
+                 0}, {$CellContext`zpos$, (-
+                  Part[$CellContext`DList$, $CellContext`i])/2}}]}, 
+             Text[
+              Style[
+               StringJoin["L", 
+                ToString[$CellContext`i], "  f=", 
+                ToString[
+                 Part[$CellContext`fList$, $CellContext`i]], "mm"], 
+               10, $CellContext`col$], {$CellContext`zpos$, 
+               Part[$CellContext`DList$, $CellContext`i]/2 + 
+               0.06 $CellContext`zmax$}]}], {$CellContext`i, 
+            1, $CellContext`n$$}]; $CellContext`opticsGraphics$ = 
+         Graphics[{{Gray, 
+             Opacity[0.6], 
+             Disk[{0, 0}, {0.012 $CellContext`zmax$, $CellContext`Rcloud$$}]}, 
+            Text[
+             Style["atoms", 10], {
+             0, -$CellContext`Rcloud$$ - 
+              0.07 $CellContext`zmax$}], $CellContext`lensGraphics$, {Black, 
+             Thickness[0.008], 
+             
+             Line[{{$CellContext`zmax$, -$CellContext`camHalf$}, \
+{$CellContext`zmax$, $CellContext`camHalf$}}]}, 
+            Text[
+             Style[
+             "camera", 10], {$CellContext`zmax$, -$CellContext`camHalf$ - 
+              0.07 $CellContext`zmax$}], 
+            If[
+             And[
+              NumberQ[$CellContext`zImageAbs$], $CellContext`zImageAbs$ >= 
+              0, $CellContext`zImageAbs$ <= $CellContext`zmax$], {
+             Orange, Dashed, Thick, 
+              
+              Line[{{$CellContext`zImageAbs$, -$CellContext`camHalf$}, \
+{$CellContext`zImageAbs$, $CellContext`camHalf$}}], 
+              Text[
+               Style[
+               "image plane", 9, 
+                Orange], {$CellContext`zImageAbs$, $CellContext`camHalf$ + 
+                0.06 $CellContext`zmax$}]}, {}], {Red, $CellContext`rays$}}, 
+           Axes -> True, AxesLabel -> {"z (mm)", "y (mm)"}, ImageSize -> 1000,
+            AspectRatio -> 1/2.6]; Column[{
+           
+           Show[$CellContext`wPlot$, $CellContext`opticsGraphics$, PlotRange -> 
+            All], 
+           Grid[{{"Total magnification:", 
+              If[
+               NumberQ[$CellContext`Mtot$], 
+               NumberForm[
+                N[$CellContext`Mtot$], 3], "n/a"]}, {
+             "True image distance from last lens:", 
+              If[
+               NumberQ[$CellContext`zImageAbs$], 
+               StringJoin[
+                ToString[
+                 NumberForm[
+                  N[$CellContext`zImageAbs$ - $CellContext`lastLensPos$], 4]],
+                 " mm"], "n/a"]}, {
+             "Defocus (camera dist. minus true image dist.):", 
+              If[
+               NumberQ[$CellContext`defocus$], 
+               StringJoin[
+                ToString[
+                 NumberForm[
+                  N[$CellContext`defocus$], 3]], " mm", 
+                If[
+                Abs[$CellContext`defocus$] < 0.5, "   (in focus)", 
+                 "   (DEFOCUSED)"]], "n/a"]}, {
+             "Atom shadow size on camera (full extent, incl. any defocus \
+blur):", 
+              StringJoin[
+               ToString[
+                Quiet[
+                 NumberForm[
+                  N[$CellContext`shadowSizeCam$], 4]]], " mm"]}, {
+             "Illumination beam diameter on camera:", 
+              StringJoin[
+               ToString[
+                Quiet[
+                 NumberForm[
+                  N[$CellContext`illumSizeCam$], 4]]], " mm"]}, {
+             "Object-side NA (set by L1 aperture):", 
+              Quiet[
+               NumberForm[
+                N[$CellContext`NA1$], 3]]}, {
+             "Diffraction-limited resolution:", 
+              StringJoin[
+               ToString[
+                Quiet[
+                 NumberForm[
+                  N[$CellContext`resolution$ 1000], 3]]], " \[Mu]m"]}, {
+             "Illumination Rayleigh range:", 
+              StringJoin[
+               ToString[
+                Quiet[
+                 NumberForm[
+                  N[$CellContext`zRVal$], 4]]], $CellContext`zRUnit$]}, {
+             "Illumination coverage of cloud:", 
+              If[$CellContext`w0$$ < 2 $CellContext`Rcloud$$, 
+               Style[
+               "Warning: beam may be too small for uniform illumination", 
+                Red], 
+               Style["OK", 
+                Darker[Green]]]}, {"Vignetting at a downstream lens:", 
+              If[
+               TrueQ[$CellContext`vignette$], 
+               Style["Warning: shadow rays clipped by a lens aperture", Red], 
+               
+               Style["OK", 
+                Darker[Green]]]}}, Alignment -> Left, 
+            Spacings -> {1, 0.6}]}]], "Specifications" :> {Delimiter, 
+        Style[
+        "Number of Lenses", 
+         Bold], {{$CellContext`n$$, 2, "number of lenses"}, {1, 2, 3, 4}, 
+         ControlType -> SetterBar}, Delimiter, 
+        Style[
+        "Atoms & Illumination", 
+         Bold], {{$CellContext`Rcloud$$, 0.5, "atom cloud radius (mm)"}, 0.05,
+          3, 0.05, Appearance -> 
+         "Labeled"}, {{$CellContext`w0$$, 5, "illumination waist w0 (mm)"}, 
+         0.5, 20, 0.25, Appearance -> 
+         "Labeled"}, {{$CellContext`lambda$$, 780, "wavelength (nm)"}, {
+         780 -> "Rb-87 (780 nm)", 852 -> "Cs (852 nm)", 671 -> 
+          "Li-6 (671 nm)", 589 -> "Na (589 nm)", 421 -> "Sr (421 nm)"}}, 
+        Delimiter, 
+        Style[
+        "Spacings", 
+         Bold], {{$CellContext`d0$$, 100, "atoms \[Rule] L1  (mm)"}, 20, 400, 
+         1, Appearance -> 
+         "Labeled"}, {{$CellContext`g1$$, 150, "L1 \[Rule] L2  (mm)"}, 10, 
+         600, 1, Appearance -> "Labeled", Enabled -> 
+         Dynamic[$CellContext`n$$ >= 2]}, {{$CellContext`g2$$, 100, 
+          "L2 \[Rule] L3  (mm)"}, 10, 600, 1, Appearance -> "Labeled", 
+         Enabled -> Dynamic[$CellContext`n$$ >= 3]}, {{$CellContext`g3$$, 100,
+           "L3 \[Rule] L4  (mm)"}, 10, 600, 1, Appearance -> "Labeled", 
+         Enabled -> Dynamic[$CellContext`n$$ >= 4]}, {{$CellContext`dCam$$, 
+          75, "last lens \[Rule] camera  (mm)"}, 5, 600, 1, Appearance -> 
+         "Labeled"}, Delimiter, 
+        Style[
+        "Lens 1", Bold], {{$CellContext`f1$$, 75, "L1 focal length (mm)"}, 10,
+          300, 1, Appearance -> 
+         "Labeled"}, {{$CellContext`D1$$, 25, "L1 diameter (mm)"}, 6, 75, 1, 
+         Appearance -> "Labeled"}, 
+        Style[
+        "Lens 2", Bold], {{$CellContext`f2$$, 150, "L2 focal length (mm)"}, 
+         10, 400, 1, Appearance -> "Labeled", Enabled -> 
+         Dynamic[$CellContext`n$$ >= 2]}, {{$CellContext`D2$$, 25, 
+          "L2 diameter (mm)"}, 6, 75, 1, Appearance -> "Labeled", Enabled -> 
+         Dynamic[$CellContext`n$$ >= 2]}, 
+        Style[
+        "Lens 3", Bold], {{$CellContext`f3$$, 100, "L3 focal length (mm)"}, 
+         10, 400, 1, Appearance -> "Labeled", Enabled -> 
+         Dynamic[$CellContext`n$$ >= 3]}, {{$CellContext`D3$$, 25, 
+          "L3 diameter (mm)"}, 6, 75, 1, Appearance -> "Labeled", Enabled -> 
+         Dynamic[$CellContext`n$$ >= 3]}, 
+        Style[
+        "Lens 4", Bold], {{$CellContext`f4$$, 100, "L4 focal length (mm)"}, 
+         10, 400, 1, Appearance -> "Labeled", Enabled -> 
+         Dynamic[$CellContext`n$$ >= 4]}, {{$CellContext`D4$$, 25, 
+          "L4 diameter (mm)"}, 6, 75, 1, Appearance -> "Labeled", Enabled -> 
+         Dynamic[$CellContext`n$$ >= 4]}, 
+        Button["Snap camera to focus", $CellContext`dCam$$ = Quiet[
+           Check[
+            
+            Module[{$CellContext`m$ = {{1, 0}, {0, 
+               1}}, $CellContext`k$, $CellContext`fL$ = 
+              Take[{$CellContext`f1$$, $CellContext`f2$$, $CellContext`f3$$, \
+$CellContext`f4$$}, $CellContext`n$$], $CellContext`dS$ = 
+              Join[{$CellContext`d0$$}, 
+                
+                Take[{$CellContext`g1$$, $CellContext`g2$$, \
+$CellContext`g3$$}, $CellContext`n$$ - 1]]}, 
+             Do[$CellContext`m$ = 
+                Dot[{{1, 
+                   0}, {(-1)/Part[$CellContext`fL$, $CellContext`k$], 1}}, {{
+                   1, 
+                    Part[$CellContext`dS$, $CellContext`k$]}, {0, 
+                   1}}, $CellContext`m$]; 
+               Null, {$CellContext`k$, 1, $CellContext`n$$}]; (-
+               Part[$CellContext`m$, 1, 2])/
+              Part[$CellContext`m$, 2, 2]], $CellContext`dCam$$]]]}, 
+      "Options" :> {ControlPlacement -> Left}, "DefaultOptions" :> {}],
+     ImageSizeCache->{1184., {333., 339.}},
+     SingleEvaluation->True],
+    Deinitialization:>None,
+    DynamicModuleValues:>{},
+    Initialization:>({$CellContext`traceRayPts[
+         Pattern[$CellContext`y0, 
+          Blank[]], 
+         Pattern[$CellContext`th0, 
+          Blank[]], 
+         Pattern[$CellContext`dd1, 
+          Blank[]], 
+         Pattern[$CellContext`ff1, 
+          Blank[]], 
+         Pattern[$CellContext`dd2, 
+          Blank[]], 
+         Pattern[$CellContext`ff2, 
+          Blank[]], 
+         Pattern[$CellContext`dd3, 
+          Blank[]]] := 
+       Module[{$CellContext`y1, $CellContext`th1, $CellContext`y2, \
+$CellContext`th2, $CellContext`y3}, $CellContext`y1 = $CellContext`y0 + \
+$CellContext`th0 $CellContext`dd1; $CellContext`th1 = $CellContext`th0 - \
+$CellContext`y1/$CellContext`ff1; $CellContext`y2 = $CellContext`y1 + \
+$CellContext`th1 $CellContext`dd2; $CellContext`th2 = $CellContext`th1 - \
+$CellContext`y2/$CellContext`ff2; $CellContext`y3 = $CellContext`y2 + \
+$CellContext`th2 $CellContext`dd3; {{
+           0, $CellContext`y0}, {$CellContext`dd1, $CellContext`y1}, \
+{$CellContext`dd1 + $CellContext`dd2, $CellContext`y2}, {$CellContext`dd1 + \
+$CellContext`dd2 + $CellContext`dd3, $CellContext`y3}}], \
+$CellContext`traceRayPts[
+         Pattern[$CellContext`y0, 
+          Blank[]], 
+         Pattern[$CellContext`th0, 
+          Blank[]], 
+         Pattern[$CellContext`n, 
+          Blank[]], 
+         Pattern[$CellContext`fList, 
+          Blank[List]], 
+         Pattern[$CellContext`dSpacing, 
+          Blank[List]]] := 
+       Module[{$CellContext`y = $CellContext`y0, $CellContext`th = \
+$CellContext`th0, $CellContext`z = 
+          0, $CellContext`pts, $CellContext`i}, $CellContext`pts = {{
+            0, $CellContext`y0}}; 
+         Do[$CellContext`y = $CellContext`y + $CellContext`th 
+              Part[$CellContext`dSpacing, $CellContext`i]; $CellContext`z = \
+$CellContext`z + Part[$CellContext`dSpacing, $CellContext`i]; 
+           
+           AppendTo[$CellContext`pts, {$CellContext`z, $CellContext`y}]; \
+$CellContext`th = $CellContext`th - $CellContext`y/
+             Part[$CellContext`fList, $CellContext`i]; 
+           Null, {$CellContext`i, 
+            1, $CellContext`n}]; $CellContext`y = $CellContext`y + \
+$CellContext`th 
+            Part[$CellContext`dSpacing, $CellContext`n + 
+              1]; $CellContext`z = $CellContext`z + 
+           Part[$CellContext`dSpacing, $CellContext`n + 1]; 
+         AppendTo[$CellContext`pts, {$CellContext`z, $CellContext`y}]; \
+$CellContext`pts]}; Typeset`initDone$$ = True),
+    SynchronousInitialization->True,
+    UndoTrackedVariables:>{Typeset`show$$, Typeset`bookmarkMode$$},
+    UnsavedVariables:>{Typeset`initDone$$},
+    UntrackedVariables:>{Typeset`size$$}], "Manipulate",
+   Deployed->True,
+   StripOnInput->False],
+  Manipulate`InterpretManipulate[1]]], "Output",
+ CellChangeTimes->{3.994409014822947*^9, 3.9950421118312063`*^9},
+ CellLabel->"Out[6]=",ExpressionUUID->"c3cc68f1-2cfc-491c-b084-5e6681307d22"]
+}, Open  ]]
+}, Open  ]],
+
+Cell[CellGroupData[{
+
+Cell["How to Read the Plot", "Section",ExpressionUUID->"57f3099c-6333-4791-9abc-e54667c5d874"],
+
+Cell["\<\
+Horizontal axis z: distance from the atom plane (mm). Vertical axis y: \
+transverse position (mm), drawn with an exaggerated (non-1:1) aspect ratio so \
+beam sizes are visible over the long propagation distances.
+- Gray blob at z=0: the atom cloud (object), height = 2*Rcloud.
+- Colored double arrows: each active lens (L1 blue, L2 green, L3 purple, L4 \
+brown), drawn at their true diameters.
+- Red lines: marginal rays from the top, center, and bottom of the atom \
+cloud, traced through every active lens to the camera -- this is the actual \
+imaging of the shadow.
+- Light blue shaded band: the 1/e^2 envelope of the illumination beam as it \
+propagates through the same system.
+- Orange dashed line: the true image plane (where the shadow is in sharp \
+focus).
+- Black vertical line: the camera sensor plane.
+If the orange and black lines coincide, the camera is in focus; the numeric \
+readouts below the plot give the exact defocus distance, total magnification, \
+the atom shadow size and the illumination beam size as they actually land on \
+the camera (both read directly off the traced rays/beam envelope, so defocus \
+blur is automatically included), NA, diffraction limit, and warnings for \
+insufficient illumination coverage or vignetting at any downstream lens.\
+\>", "Text",ExpressionUUID->"32d5c641-8fec-44de-ad6b-002b05e9bd6c"]
+}, Open  ]],
+
+Cell[CellGroupData[{
+
+Cell["Physics Reference", "Section",ExpressionUUID->"803ee2c1-02fb-4dc5-804b-44d5397931e4"],
+
+Cell["\<\
+ABCD ray-transfer matrices: free-space propagation over distance d is \
+{{1,d},{0,1}}; a thin lens of focal length f is {{1,0},{-1/f,1}}. The system \
+matrix from the object to any plane is the ordered product of these, and a \
+ray vector {y,theta} transforms as {y,theta}(z) = M(z).{y0,theta0}.
+
+Image plane (any number of lenses): after accumulating the matrix M through \
+all the lenses (before the final free-space run to the camera), the true \
+image forms where the accumulated B-matrix-element would go to zero under \
+further free-space propagation, i.e. at a distance -B/D past the last lens \
+(B, D are the [1,2] and [2,2] entries of that matrix). The total \
+magnification is exactly 1/D there, using that every individual ABCD matrix \
+in the chain has determinant 1.
+
+Numerical aperture (object side), set by the L1 clear aperture of radius D1/2 \
+at distance d0 from the atoms: NA = (D1/2) / Sqrt[d0^2 + (D1/2)^2]. \
+Diffraction-limited (Rayleigh) resolution: delta_x = 0.61*lambda/NA.
+
+Gaussian beam propagation: with waist w0 at z=0, Rayleigh range zR = \
+pi*w0^2/lambda and complex beam parameter q0 = i*zR. Free-space propagation \
+and thin lenses act on q via the same ABCD matrices used for ray tracing: \
+q(z) = (A*q0+B)/(C*q0+D). The 1/e^2 beam radius at any z follows from 1/q(z) \
+= 1/R(z) - i*lambda/(pi*w(z)^2).\
+\>", "Text",ExpressionUUID->"8b7ce6f8-5c7c-481d-80b4-ce4da32125c5"]
+}, Open  ]]
+}, Open  ]]
+},
+WindowSize->{1650, 1050},
+WindowMargins->{{40, Automatic}, {Automatic, 40}},
+FrontEndVersion->"12.3 for Mac OS X ARM (64-bit) (September 30, 2021)",
+StyleDefinitions->"Default.nb",
+ExpressionUUID->"69173bc1-2252-4c28-b31a-780d4f4ec399"
+]
+(* End of Notebook Content *)
+
+(* Internal cache information *)
+(*CellTagsOutline
+CellTagsIndex->{}
+*)
+(*CellTagsIndex
+CellTagsIndex->{}
+*)
+(*NotebookFileOutline
+Notebook[{
+Cell[CellGroupData[{
+Cell[580, 22, 117, 0, 98, "Title",ExpressionUUID->"9397e084-7d8d-44b7-9f6a-f3055aec0547"],
+Cell[700, 24, 546, 7, 81, "Text",ExpressionUUID->"22b4b5f3-18bc-4b08-a133-73d6d849fc35"],
+Cell[CellGroupData[{
+Cell[1271, 35, 85, 0, 67, "Section",ExpressionUUID->"83432f29-e86f-4431-9d8e-67ae7cda1663"],
+Cell[1359, 37, 1315, 19, 219, "Text",ExpressionUUID->"62a2e409-a30b-4280-bc64-273b30f85c54"]
+}, Open  ]],
+Cell[CellGroupData[{
+Cell[2711, 61, 97, 0, 67, "Section",ExpressionUUID->"1f423ac9-89e6-4f7a-87f9-8bfc79fb0bd6"],
+Cell[2811, 63, 736, 10, 81, "Text",ExpressionUUID->"c3aef1e0-3c0e-47b6-8048-537287009da2"],
+Cell[3550, 75, 821, 22, 354, "Input",ExpressionUUID->"9a234090-23af-405e-9e47-2d3c322b2bf6"],
+Cell[CellGroupData[{
+Cell[4396, 101, 8796, 225, 3342, "Input",ExpressionUUID->"edb01bc5-e6d6-4189-87ca-1bf632732ba1"],
+Cell[13195, 328, 24567, 505, 714, "Output",ExpressionUUID->"c3cc68f1-2cfc-491c-b084-5e6681307d22"]
+}, Open  ]]
+}, Open  ]],
+Cell[CellGroupData[{
+Cell[37811, 839, 94, 0, 67, "Section",ExpressionUUID->"57f3099c-6333-4791-9abc-e54667c5d874"],
+Cell[37908, 841, 1356, 21, 242, "Text",ExpressionUUID->"32d5c641-8fec-44de-ad6b-002b05e9bd6c"]
+}, Open  ]],
+Cell[CellGroupData[{
+Cell[39301, 867, 91, 0, 70, "Section",ExpressionUUID->"803ee2c1-02fb-4dc5-804b-44d5397931e4"],
+Cell[39395, 869, 1416, 23, 70, "Text",ExpressionUUID->"8b7ce6f8-5c7c-481d-80b4-ce4da32125c5"]
+}, Open  ]]
+}, Open  ]]
+}
+]
+*)
+

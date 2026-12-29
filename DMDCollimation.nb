@@ -1,0 +1,489 @@
+(* Content-type: application/vnd.wolfram.mathematica *)
+
+(*** Wolfram Notebook File ***)
+(* http://www.wolfram.com/nb *)
+
+(* CreatedBy='Mathematica 12.3' *)
+
+(*CacheID: 234*)
+(* Internal cache information:
+NotebookFileLineBreakTest
+NotebookFileLineBreakTest
+NotebookDataPosition[       158,          7]
+NotebookDataLength[     17451,        481]
+NotebookOptionsPosition[     14252,        425]
+NotebookOutlinePosition[     14648,        441]
+CellTagsIndexPosition[     14605,        438]
+WindowFrame->Normal*)
+
+(* Beginning of Notebook Content *)
+Notebook[{
+Cell["\<\
+What\[CloseCurlyQuote]s the best focal length for the final asphere given \
+0.8mm waist? \
+\>", "Text",
+ CellChangeTimes->{{3.9363712821326847`*^9, 3.936371302052347*^9}, 
+   3.936371943126566*^9},ExpressionUUID->"83f06f94-4616-4c64-8c1c-\
+98c59e41ecf9"],
+
+Cell[CellGroupData[{
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"Pi", " ", "0.8", " ", 
+   SuperscriptBox["10", 
+    RowBox[{"-", "3"}]], " ", 
+   RowBox[{
+    RowBox[{"(", 
+     RowBox[{"4.5", " ", 
+      SuperscriptBox["10", 
+       RowBox[{"-", "6"}]]}], ")"}], "/", 
+    RowBox[{"(", 
+     RowBox[{"4", " ", "633", " ", 
+      SuperscriptBox["10", 
+       RowBox[{"-", "9"}]]}], ")"}]}]}], "\n"}]], "Input",
+ CellChangeTimes->{{3.936371175008881*^9, 3.936371231243108*^9}, {
+  3.936371737890136*^9, 
+  3.936371765766788*^9}},ExpressionUUID->"a1d6c800-1067-4d38-a7c7-\
+94cec0f18dac"],
+
+Cell[BoxData["0.00446671941268691`"], "Output",
+ CellChangeTimes->{
+  3.9363712318912697`*^9, {3.9363717384534187`*^9, 3.936371757941998*^9}},
+ CellLabel->"Out[45]=",ExpressionUUID->"0886905d-a2e8-4f2e-b5fc-c36bba0437c5"]
+}, Open  ]],
+
+Cell["That\[CloseCurlyQuote]s perfect for C230TME-B", "Text",
+ CellChangeTimes->{{3.936371307706399*^9, 
+  3.936371314341613*^9}},ExpressionUUID->"7a3a96b8-e593-42ab-bb0f-\
+bec1cd36b3dd"],
+
+Cell["Let\[CloseCurlyQuote]s start with the x axis. ", "Text",
+ CellChangeTimes->{{3.936371959883112*^9, 
+  3.936371964460718*^9}},ExpressionUUID->"bf499e79-817e-40da-bda7-\
+ef03ccbd497b"],
+
+Cell[CellGroupData[{
+
+Cell[BoxData[{
+ RowBox[{
+  RowBox[{"vx", "=", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", "2.69", "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{"-", "4"}], " ", 
+       SuperscriptBox["10", 
+        RowBox[{"-", "4"}]]}], "}"}]}], "}"}]}], ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"lconcave", "=", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"1", ",", "0"}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{"1", "/", "25.4"}], ",", "1"}], "}"}]}], "}"}]}], 
+  ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"lconvex1", "=", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"1", ",", "0"}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{
+        RowBox[{"-", "1"}], "/", "75"}], ",", "1"}], "}"}]}], "}"}]}], 
+  ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"lconvex2", "=", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"1", ",", "0"}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{
+        RowBox[{"-", "1"}], "/", "100"}], ",", "1"}], "}"}]}], "}"}]}], 
+  ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"propd", "=", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"1", ",", "d"}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"0", ",", "1"}], "}"}]}], "}"}]}], ";"}], "\[IndentingNewLine]", 
+ RowBox[{"spacing1", "=", 
+  RowBox[{
+   RowBox[{"Solve", "[", 
+    RowBox[{
+     RowBox[{
+      RowBox[{"Part", "[", 
+       RowBox[{
+        RowBox[{"lconcave", ".", "propd", ".", "lconvex1", ".", "vx"}], ",", 
+        "2", ",", "1"}], "]"}], "==", "0"}], ",", "d"}], "]"}], "[", 
+   RowBox[{"[", 
+    RowBox[{"1", ",", "1", ",", "2"}], "]"}], 
+   "]"}]}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"lconcave", ".", "propd", ".", "lconvex1", ".", "vx"}], "/.", 
+  RowBox[{"d", "->", "spacing1"}]}], "\[IndentingNewLine]", 
+ RowBox[{"spacing2", "=", 
+  RowBox[{
+   RowBox[{"Solve", "[", 
+    RowBox[{
+     RowBox[{
+      RowBox[{"Part", "[", 
+       RowBox[{
+        RowBox[{"lconcave", ".", "propd", ".", "lconvex2", ".", "vx"}], ",", 
+        "2", ",", "1"}], "]"}], "==", "0"}], ",", "d"}], "]"}], "[", 
+   RowBox[{"[", 
+    RowBox[{"1", ",", "1", ",", "2"}], "]"}], 
+   "]"}]}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"lconcave", ".", "propd", ".", "lconvex2", ".", "vx"}], "/.", 
+  RowBox[{"d", "->", "spacing2"}]}]}], "Input",
+ CellChangeTimes->{{3.936370882947337*^9, 3.9363709215557003`*^9}, {
+  3.9363713317972813`*^9, 3.936371417290648*^9}, {3.93637145619733*^9, 
+  3.936371531551486*^9}, {3.9363715620882063`*^9, 3.936371663458919*^9}},
+ CellLabel->"In[46]:=",ExpressionUUID->"06f39b13-2e36-429f-872f-582fb29961bc"],
+
+Cell[BoxData["48.77279411764705`"], "Output",
+ CellChangeTimes->{
+  3.9363715347884398`*^9, {3.936371565303438*^9, 3.936371580440708*^9}, 
+   3.9363716274749527`*^9, 3.936371665037929*^9, 3.936371772188904*^9},
+ CellLabel->"Out[51]=",ExpressionUUID->"8197882f-4f80-4217-99de-202e033b82bb"],
+
+Cell[BoxData[
+ RowBox[{"{", 
+  RowBox[{
+   RowBox[{"{", "0.9211733333333335`", "}"}], ",", 
+   RowBox[{"{", "2.6020852139652106`*^-18", "}"}]}], "}"}]], "Output",
+ CellChangeTimes->{
+  3.9363715347884398`*^9, {3.936371565303438*^9, 3.936371580440708*^9}, 
+   3.9363716274749527`*^9, 3.936371665037929*^9, 3.9363717721902533`*^9},
+ CellLabel->"Out[52]=",ExpressionUUID->"1e96fb87-0985-41ec-9319-46212faf7007"],
+
+Cell[BoxData["73.13479853479853`"], "Output",
+ CellChangeTimes->{
+  3.9363715347884398`*^9, {3.936371565303438*^9, 3.936371580440708*^9}, 
+   3.9363716274749527`*^9, 3.936371665037929*^9, 3.9363717721914053`*^9},
+ CellLabel->"Out[53]=",ExpressionUUID->"1be4dc9f-7402-481d-8f69-b1424ac85f60"],
+
+Cell[BoxData[
+ RowBox[{"{", 
+  RowBox[{
+   RowBox[{"{", "0.6934199999999998`", "}"}], ",", 
+   RowBox[{"{", "7.37257477290143`*^-18", "}"}]}], "}"}]], "Output",
+ CellChangeTimes->{
+  3.9363715347884398`*^9, {3.936371565303438*^9, 3.936371580440708*^9}, 
+   3.9363716274749527`*^9, 3.936371665037929*^9, 3.936371772192452*^9},
+ CellLabel->"Out[54]=",ExpressionUUID->"b641b6e0-cc07-4aad-a702-7f0e9fe8d9ec"]
+}, Open  ]],
+
+Cell["\<\
+Let\[CloseCurlyQuote]s use the first convex lens, the 75mm, mainly because it\
+\[CloseCurlyQuote]ll be a bit smaller, and depending on fiber stuff might \
+couple better. What happens to the y axis now? \
+\>", "Text",
+ CellChangeTimes->{{3.936371773719946*^9, 
+  3.9363718562695923`*^9}},ExpressionUUID->"f45ec544-87eb-4431-8407-\
+91dc3b651cb7"],
+
+Cell[CellGroupData[{
+
+Cell[BoxData[{
+ RowBox[{
+  RowBox[{"vy", "=", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", "1.04", "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{"7", " ", 
+       SuperscriptBox["10", 
+        RowBox[{"-", "4"}]]}], "}"}]}], "}"}]}], ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"propd1", "=", 
+   RowBox[{"propd", "/.", 
+    RowBox[{"d", "->", "spacing1"}]}]}], ";"}], "\[IndentingNewLine]", 
+ RowBox[{"lconcave", ".", "propd1", ".", "lconvex1", ".", "vy"}]}], "Input",
+ CellChangeTimes->{{3.936371847404686*^9, 3.936371902965746*^9}, {
+  3.936372191036105*^9, 3.9363722091469107`*^9}},
+ CellLabel->"In[59]:=",ExpressionUUID->"0383a076-f37f-439c-9498-7e19a0a1d82c"],
+
+Cell[BoxData[
+ RowBox[{"{", 
+  RowBox[{
+   RowBox[{"{", "0.3978248774509805`", "}"}], ",", 
+   RowBox[{"{", "0.002495730083371932`", "}"}]}], "}"}]], "Output",
+ CellChangeTimes->{3.9363719033021917`*^9, 3.9363722097899437`*^9},
+ CellLabel->"Out[61]=",ExpressionUUID->"f6d85953-9123-40b4-8282-692fc7bf972d"]
+}, Open  ]],
+
+Cell["\<\
+Terrible. We can put cylindrical lenses in lots of places, I guess. I\
+\[CloseCurlyQuote]m guessing that our best bet might be a little ways after \
+this last lens, since it\[CloseCurlyQuote]s already diverging. \
+\>", "Text",
+ CellChangeTimes->{{3.9363719271140957`*^9, 3.936371928077746*^9}, {
+  3.936371970462809*^9, 3.936372002789197*^9}, {3.936372075436059*^9, 
+  3.936372105792591*^9}},ExpressionUUID->"4664aea5-5efb-4035-b558-\
+96eaeaaee7d0"],
+
+Cell[CellGroupData[{
+
+Cell[BoxData[{
+ RowBox[{
+  RowBox[{"lcyl", "=", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"1", ",", "0"}], "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{
+        RowBox[{"-", "1"}], "/", "f"}], ",", "1"}], "}"}]}], "}"}]}], 
+  ";"}], "\[IndentingNewLine]", 
+ RowBox[{"Solve", "[", 
+  RowBox[{
+   RowBox[{
+   "lcyl", ".", "propd", ".", "lconcave", ".", "propd1", ".", "lconvex1", ".",
+     "vy"}], "==", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", "0.92", "}"}], ",", 
+     RowBox[{"{", "0", "}"}]}], "}"}]}], "]"}]}], "Input",
+ CellChangeTimes->{{3.936372114976948*^9, 3.936372120575282*^9}, {
+  3.936372213693089*^9, 3.936372289517632*^9}},
+ CellLabel->"In[62]:=",ExpressionUUID->"1091659a-7dec-4464-be68-4b6ded726a1b"],
+
+Cell[BoxData[
+ TemplateBox[{
+  "Solve", "ratnz", 
+   "\"Solve was unable to solve the system with inexact coefficients. The \
+answer was obtained by solving a corresponding exact system and numericizing \
+the result.\"", 2, 63, 11, 21676903426319948099, "Local"},
+  "MessageTemplate"]], "Message", "MSG",
+ CellChangeTimes->{3.936372290102281*^9},
+ CellLabel->
+  "During evaluation of \
+In[62]:=",ExpressionUUID->"d2e03fc4-542d-4d6e-a256-e10a647f78d1"],
+
+Cell[BoxData[
+ RowBox[{"{", 
+  RowBox[{"{", 
+   RowBox[{
+    RowBox[{"d", "\[Rule]", "209.2274024455077`"}], ",", 
+    RowBox[{"f", "\[Rule]", "368.6296070755401`"}]}], "}"}], "}"}]], "Output",\
+
+ CellChangeTimes->{3.9363722901082897`*^9},
+ CellLabel->"Out[63]=",ExpressionUUID->"1f1535e9-0716-45cf-95f3-7a3866f86419"]
+}, Open  ]],
+
+Cell["\<\
+I think in this version we\[CloseCurlyQuote]d have to put the cylindrical \
+lens after the AOM, but maybe that\[CloseCurlyQuote]s ok? What happens if we \
+use, say,  a 300 mm cylindrical lens which I do have? \
+\>", "Text",
+ CellChangeTimes->{{3.936372385505822*^9, 
+  3.936372423256958*^9}},ExpressionUUID->"e684a294-0a96-41ea-978f-\
+1250db825fb0"],
+
+Cell[CellGroupData[{
+
+Cell[BoxData[
+ RowBox[{"spacingcyl", "=", 
+  RowBox[{
+   RowBox[{"Solve", "[", 
+    RowBox[{
+     RowBox[{
+      RowBox[{"Part", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{
+         "lcyl", ".", "propd", ".", "lconcave", ".", "propd1", ".", 
+          "lconvex1", ".", "vy"}], "/.", 
+         RowBox[{"f", "->", "300"}]}], ",", "2", ",", "1"}], "]"}], "==", 
+      "0"}], ",", "d"}], "]"}], "[", 
+   RowBox[{"[", 
+    RowBox[{"1", ",", "1", ",", "2"}], "]"}], "]"}]}]], "Input",
+ CellChangeTimes->{{3.9363724339039917`*^9, 3.936372463050517*^9}},
+ CellLabel->"In[65]:=",ExpressionUUID->"ba0edce2-278c-4305-bec7-ee3a40365b43"],
+
+Cell[BoxData["140.59779536996732`"], "Output",
+ CellChangeTimes->{{3.936372451133728*^9, 3.936372463401046*^9}},
+ CellLabel->"Out[65]=",ExpressionUUID->"d9352803-cf36-4e84-bf10-f4b132e78e22"]
+}, Open  ]],
+
+Cell[CellGroupData[{
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{
+  "lcyl", ".", "propd", ".", "lconcave", ".", "propd1", ".", "lconvex1", ".", 
+   "vy"}], "/.", 
+  RowBox[{"{", 
+   RowBox[{
+    RowBox[{"f", "->", "300"}], ",", 
+    RowBox[{"d", "->", "140"}]}], "}"}]}]], "Input",
+ CellChangeTimes->{{3.9363724974438457`*^9, 3.936372509520236*^9}},
+ CellLabel->"In[66]:=",ExpressionUUID->"76ea36c1-8f61-49fe-9348-cc2e49300248"],
+
+Cell[BoxData[
+ RowBox[{"{", 
+  RowBox[{
+   RowBox[{"{", "0.7472270891230508`", "}"}], ",", 
+   RowBox[{"{", "4.973119628429038`*^-6", "}"}]}], "}"}]], "Output",
+ CellChangeTimes->{3.936372509795774*^9},
+ CellLabel->"Out[66]=",ExpressionUUID->"4048bedf-a6cd-44c3-b0f4-cef1d6e6c664"]
+}, Open  ]],
+
+Cell["That\[CloseCurlyQuote]s honestly quite respectable. ", "Text",
+ CellChangeTimes->{{3.936372525131342*^9, 
+  3.936372538177169*^9}},ExpressionUUID->"b0c39198-4560-4601-834b-\
+cff9d8d42bbc"],
+
+Cell["-----", "Text",
+ CellChangeTimes->{{3.936375554507098*^9, 
+  3.9363755568315153`*^9}},ExpressionUUID->"7b540844-06b0-499a-af3c-\
+95f36cea0cc1"],
+
+Cell["\<\
+After installing the spherical part, x is looking pretty decent, 0.8mm  at 0 \
+and 28 inches after.
+
+Y is 0.63 at 0 inches and 1.8 at 28 inches. \
+\>", "Text",
+ CellChangeTimes->{{3.936375559742251*^9, 3.936375569009737*^9}, {
+  3.936376074322638*^9, 
+  3.9363761150018682`*^9}},ExpressionUUID->"8489df4e-3889-4595-8df8-\
+ca4f538c9bd1"],
+
+Cell[CellGroupData[{
+
+Cell[BoxData[{
+ RowBox[{
+  RowBox[{"vy", " ", "=", " ", 
+   RowBox[{"{", 
+    RowBox[{
+     RowBox[{"{", "0.63", "}"}], ",", 
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{"(", 
+        RowBox[{"1.8", "-", "0.63"}], ")"}], "/", 
+       RowBox[{"(", 
+        RowBox[{"25.4", "*", "28"}], ")"}]}], "}"}]}], "}"}]}], 
+  ";"}], "\[IndentingNewLine]", 
+ RowBox[{"spacingcyl", "=", 
+  RowBox[{
+   RowBox[{"Solve", "[", 
+    RowBox[{
+     RowBox[{
+      RowBox[{"Part", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"lcyl", ".", "propd", ".", "vy"}], "/.", 
+         RowBox[{"f", "->", "500"}]}], ",", "2", ",", "1"}], "]"}], "==", 
+      "0"}], ",", "d"}], "]"}], "[", 
+   RowBox[{"[", 
+    RowBox[{"1", ",", "1", ",", "2"}], "]"}], 
+   "]"}]}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"lcyl", ".", "propd", ".", "vy"}], "/.", 
+  RowBox[{"{", 
+   RowBox[{
+    RowBox[{"f", "->", "500"}], ",", 
+    RowBox[{"d", "->", "spacingcyl"}]}], "}"}]}]}], "Input",
+ CellChangeTimes->{{3.9363761216971283`*^9, 3.936376171775456*^9}, {
+  3.93637620762318*^9, 3.9363762649343224`*^9}},
+ CellLabel->"In[74]:=",ExpressionUUID->"d7de3644-14f7-482e-90a7-4f4bc869a016"],
+
+Cell[BoxData["117.04615384615383`"], "Output",
+ CellChangeTimes->{{3.936376214411192*^9, 3.936376265313788*^9}},
+ CellLabel->"Out[75]=",ExpressionUUID->"88519bd4-e310-4b5f-9145-afd9b5878e47"],
+
+Cell[BoxData[
+ RowBox[{"{", 
+  RowBox[{
+   RowBox[{"{", "0.8225534308211473`", "}"}], ",", 
+   RowBox[{"{", "2.168404344971009`*^-19", "}"}]}], "}"}]], "Output",
+ CellChangeTimes->{{3.936376214411192*^9, 3.936376265315176*^9}},
+ CellLabel->"Out[76]=",ExpressionUUID->"b8ca6ceb-97a8-45b0-b925-c06745f8c180"]
+}, Open  ]],
+
+Cell["\<\
+Looks like the 500 mm cylindrical lens should get us relatively close to this \
+value if we put it 11cm away from the measurement point. This will be after \
+the AOM, probably. \
+\>", "Text",
+ CellChangeTimes->{{3.936376271851428*^9, 
+  3.9363762990378513`*^9}},ExpressionUUID->"f0d61260-f8db-4e24-a197-\
+1d66d9fae6d9"]
+},
+WindowSize->{808, 816},
+WindowMargins->{{4, Automatic}, {Automatic, 4}},
+FrontEndVersion->"12.3 for Mac OS X ARM (64-bit) (September 30, 2021)",
+StyleDefinitions->"Default.nb",
+ExpressionUUID->"8c7346a9-dfc0-49f7-97e6-38b97ed36750"
+]
+(* End of Notebook Content *)
+
+(* Internal cache information *)
+(*CellTagsOutline
+CellTagsIndex->{}
+*)
+(*CellTagsIndex
+CellTagsIndex->{}
+*)
+(*NotebookFileOutline
+Notebook[{
+Cell[558, 20, 264, 6, 35, "Text",ExpressionUUID->"83f06f94-4616-4c64-8c1c-98c59e41ecf9"],
+Cell[CellGroupData[{
+Cell[847, 30, 556, 17, 54, "Input",ExpressionUUID->"a1d6c800-1067-4d38-a7c7-94cec0f18dac"],
+Cell[1406, 49, 221, 3, 34, "Output",ExpressionUUID->"0886905d-a2e8-4f2e-b5fc-c36bba0437c5"]
+}, Open  ]],
+Cell[1642, 55, 187, 3, 35, "Text",ExpressionUUID->"7a3a96b8-e593-42ab-bb0f-bec1cd36b3dd"],
+Cell[1832, 60, 188, 3, 35, "Text",ExpressionUUID->"bf499e79-817e-40da-bda7-ef03ccbd497b"],
+Cell[CellGroupData[{
+Cell[2045, 67, 2690, 84, 201, "Input",ExpressionUUID->"06f39b13-2e36-429f-872f-582fb29961bc"],
+Cell[4738, 153, 289, 4, 34, "Output",ExpressionUUID->"8197882f-4f80-4217-99de-202e033b82bb"],
+Cell[5030, 159, 408, 8, 37, "Output",ExpressionUUID->"1e96fb87-0985-41ec-9319-46212faf7007"],
+Cell[5441, 169, 291, 4, 34, "Output",ExpressionUUID->"1be4dc9f-7402-481d-8f69-b1424ac85f60"],
+Cell[5735, 175, 404, 8, 37, "Output",ExpressionUUID->"b641b6e0-cc07-4aad-a702-7f0e9fe8d9ec"]
+}, Open  ]],
+Cell[6154, 186, 354, 7, 58, "Text",ExpressionUUID->"f45ec544-87eb-4431-8407-91dc3b651cb7"],
+Cell[CellGroupData[{
+Cell[6533, 197, 676, 17, 75, "Input",ExpressionUUID->"0383a076-f37f-439c-9498-7e19a0a1d82c"],
+Cell[7212, 216, 306, 6, 34, "Output",ExpressionUUID->"f6d85953-9123-40b4-8282-692fc7bf972d"]
+}, Open  ]],
+Cell[7533, 225, 459, 8, 58, "Text",ExpressionUUID->"4664aea5-5efb-4035-b558-96eaeaaee7d0"],
+Cell[CellGroupData[{
+Cell[8017, 237, 763, 23, 52, "Input",ExpressionUUID->"1091659a-7dec-4464-be68-4b6ded726a1b"],
+Cell[8783, 262, 451, 10, 46, "Message",ExpressionUUID->"d2e03fc4-542d-4d6e-a256-e10a647f78d1"],
+Cell[9237, 274, 318, 8, 34, "Output",ExpressionUUID->"1f1535e9-0716-45cf-95f3-7a3866f86419"]
+}, Open  ]],
+Cell[9570, 285, 359, 7, 58, "Text",ExpressionUUID->"e684a294-0a96-41ea-978f-1250db825fb0"],
+Cell[CellGroupData[{
+Cell[9954, 296, 638, 17, 52, "Input",ExpressionUUID->"ba0edce2-278c-4305-bec7-ee3a40365b43"],
+Cell[10595, 315, 191, 2, 34, "Output",ExpressionUUID->"d9352803-cf36-4e84-bf10-f4b132e78e22"]
+}, Open  ]],
+Cell[CellGroupData[{
+Cell[10823, 322, 397, 10, 30, "Input",ExpressionUUID->"76ea36c1-8f61-49fe-9348-cc2e49300248"],
+Cell[11223, 334, 281, 6, 37, "Output",ExpressionUUID->"4048bedf-a6cd-44c3-b0f4-cef1d6e6c664"]
+}, Open  ]],
+Cell[11519, 343, 194, 3, 35, "Text",ExpressionUUID->"b0c39198-4560-4601-834b-cff9d8d42bbc"],
+Cell[11716, 348, 149, 3, 35, "Text",ExpressionUUID->"7b540844-06b0-499a-af3c-95f36cea0cc1"],
+Cell[11868, 353, 346, 9, 81, "Text",ExpressionUUID->"8489df4e-3889-4595-8df8-ca4f538c9bd1"],
+Cell[CellGroupData[{
+Cell[12239, 366, 1162, 35, 73, "Input",ExpressionUUID->"d7de3644-14f7-482e-90a7-4f4bc869a016"],
+Cell[13404, 403, 191, 2, 34, "Output",ExpressionUUID->"88519bd4-e310-4b5f-9145-afd9b5878e47"],
+Cell[13598, 407, 306, 6, 37, "Output",ExpressionUUID->"b8ca6ceb-97a8-45b0-b925-c06745f8c180"]
+}, Open  ]],
+Cell[13919, 416, 329, 7, 58, "Text",ExpressionUUID->"f0d61260-f8db-4e24-a197-1d66d9fae6d9"]
+}
+]
+*)
+
