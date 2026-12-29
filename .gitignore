@@ -3,3 +3,5 @@
 *.pdf
 *.png
 *.jpg
+__pycache__/
+.ipynb_checkpoints/
